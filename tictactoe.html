@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Boter-kaas-en-eieren</title>
+    <style>
+        /* Global Styles */
+        body {
+            font-family: 'Arial Black', Gadget, sans-serif;
+            background-color: #000000;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            text-align: center;
+            user-select: none; /* Voorkomt dat tekst geselecteerd wordt */
+        }
+
+        h1 {
+            color: #ff00ff; /* Fel Roze Neon */
+            text-shadow: 0 0 5px #ff00ff, 0 0 10px #ff00ff, 0 0 15px #ff00ff, 0 0 20px #ff00ff;
+            margin-bottom: 20px;
+            font-size: 2.5em;
+        }
+
+        /* Scoreboard Styling */
+        #score {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            max-width: 400px;
+            margin-bottom: 30px;
+            padding: 10px;
+            border: 2px solid #00ffff; /* Cyaan Neon Rand */
+            box-shadow: 0 0 10px #00ffff;
+            border-radius: 5px;
+        }
+
+        .score-item {
+            font-size: 1.2em;
+        }
+
+        #score-x {
+            color: #ff00ff; /* Roze */
+        }
+
+        #score-o {
+            color: #00ff00; /* Groen */
+        }
+
+        /* Board Styling */
+        #board {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            grid-template-rows: repeat(3, 100px);
+            gap: 5px;
+            border: 5px solid #00ffff;
+            box-shadow: 0 0 20px #00ffff, 0 0 30px #00ffff;
+            background-color: #1a1a1a;
+            max-width: 315px; /* Vaste grootte voor 3x3 + gaten */
+        }
+
+        .cell {
+            background-color: #2c2c2c;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 4em;
+            cursor: pointer;
+            transition: background-color 0.2s, box-shadow 0.2s;
+            line-height: 1; /* Zorgt dat de symbolen goed gecentreerd zijn */
+        }
+
+        .cell:hover {
+            background-color: #3d3d3d;
+        }
+
+        /* Symbol Styling (Neon Effect) */
+        .cell[data-player="X"] {
+            color: #ff00ff; /* Roze Neon */
+            text-shadow: 0 0 5px #ff00ff, 0 0 10px #ff00ff;
+        }
+
+        .cell[data-player="O"] {
+            color: #00ff00; /* Groen Neon */
+            text-shadow: 0 0 5px #00ff00, 0 0 10px #00ff00;
+        }
+
+        /* Message Styling */
+        #message {
+            margin-top: 30px;
+            font-size: 1.5em;
+            color: #00ffff; /* Cyaan Neon */
+            text-shadow: 0 0 5px #00ffff, 0 0 10px #00ffff;
+        }
+
+        /* Responsive Design for smaller screens (Mobile) */
+        @media (max-width: 450px) {
+            #board {
+                grid-template-columns: repeat(3, 80px);
+                grid-template-rows: repeat(3, 80px);
+                max-width: 255px;
+            }
+            .cell {
+                font-size: 3em;
+            }
+            h1 {
+                font-size: 2em;
+            }
+            #message {
+                font-size: 1.2em;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Neon Tic-Tac-Toe 👾</h1>
+
+    <div id="score">
+        <div class="score-item">Speler <span id="score-x">X</span>: <span id="x-score-count">0</span></div>
+        <div class="score-item">Speler <span id="score-o">O</span>: <span id="o-score-count">0</span></div>
+    </div>
+
+    <div id="board">
+        </div>
+
+    <div id="message">Speler X is aan de beurt</div>
+
+    <script>
+        // Spelvariabelen
+        const boardElement = document.getElementById('board');
+        const messageElement = document.getElementById('message');
+        const xScoreCountElement = document.getElementById('x-score-count');
+        const oScoreCountElement = document.getElementById('o-score-count');
+        const cells = [];
+
+        let board = [
+            ['', '', ''],
+            ['', '', ''],
+            ['', '', '']
+        ];
+        let currentPlayer = 'X';
+        let isGameActive = true;
+        let xScore = 0;
+        let oScore = 0;
+
+        // Mogelijke winnende combinaties (rij, kolom, diagonaal)
+        const winningConditions = [
+            // Rijen
+            [[0, 0], [0, 1], [0, 2]],
+            [[1, 0], [1, 1], [1, 2]],
+            [[2, 0], [2, 1], [2, 2]],
+            // Kolommen
+            [[0, 0], [1, 0], [2, 0]],
+            [[0, 1], [1, 1], [2, 1]],
+            [[0, 2], [1, 2], [2, 2]],
+            // Diagonalen
+            [[0, 0], [1, 1], [2, 2]],
+            [[0, 2], [1, 1], [2, 0]]
+        ];
+
+        // 1. Initialiseer het speelveld (de 9 vakjes)
+        function createBoard() {
+            boardElement.innerHTML = '';
+            cells.length = 0; // Leeg de array van cell-elementen
+
+            for (let i = 0; i < 3; i++) {
+                for (let j = 0; j < 3; j++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.dataset.row = i;
+                    cell.dataset.col = j;
+                    cell.addEventListener('click', handleCellClick); // Touch/Click handler
+                    boardElement.appendChild(cell);
+                    cells.push(cell);
+                }
+            }
+        }
+
+        // 2. Afhandelen van een klik op een cel
+        function handleCellClick(event) {
+            const cell = event.target;
+            const row = parseInt(cell.dataset.row);
+            const col = parseInt(cell.dataset.col);
+
+            // Controleer of het spel actief is en de cel leeg is
+            if (!isGameActive || board[row][col] !== '') {
+                return;
+            }
+
+            // Plaats het symbool van de huidige speler
+            board[row][col] = currentPlayer;
+            cell.textContent = currentPlayer;
+            cell.setAttribute('data-player', currentPlayer);
+
+            // Controleer op een overwinning of gelijkspel
+            if (checkResult()) {
+                return; // Het spel is voorbij
+            }
+
+            // Wissel van speler
+            switchPlayer();
+        }
+
+        // 3. Wissel van speler
+        function switchPlayer() {
+            currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+            messageElement.textContent = `Speler ${currentPlayer} is aan de beurt`;
+            
+            // Pas de kleur van de boodschap aan voor een coole neon overgang
+            messageElement.style.color = currentPlayer === 'X' ? '#ff00ff' : '#00ff00';
+            messageElement.style.textShadow = currentPlayer === 'X' ? '0 0 5px #ff00ff, 0 0 10px #ff00ff' : '0 0 5px #00ff00, 0 0 10px #00ff00';
+        }
+
+        // 4. Controleer op winst of gelijkspel
+        function checkResult() {
+            let roundWon = false;
+
+            // Controleer alle winnende combinaties
+            for (let i = 0; i < winningConditions.length; i++) {
+                const condition = winningConditions[i];
+                const a = board[condition[0][0]][condition[0][1]];
+                const b = board[condition[1][0]][condition[1][1]];
+                const c = board[condition[2][0]][condition[2][1]];
+
+                if (a !== '' && a === b && b === c) {
+                    roundWon = true;
+                    // Markeer de winnende cellen (optioneel voor visueel effect)
+                    highlightWinningCells(condition);
+                    break;
+                }
+            }
+
+            if (roundWon) {
+                isGameActive = false;
+                messageElement.textContent = `Gefeliciteerd! Speler ${currentPlayer} wint! 🎉`;
+                
+                // Update de score
+                if (currentPlayer === 'X') {
+                    xScore++;
+                    xScoreCountElement.textContent = xScore;
+                } else {
+                    oScore++;
+                    oScoreCountElement.textContent = oScore;
+                }
+
+                // Start een nieuwe ronde na een korte vertraging
+                setTimeout(resetGame, 2000); // 2 seconden wachten
+                return true;
+            }
+
+            // Controleer op gelijkspel (alle cellen zijn gevuld)
+            if (!board.flat().includes('')) {
+                isGameActive = false;
+                messageElement.textContent = 'Gelijkspel! Start een nieuwe ronde... 🤝';
+                messageElement.style.color = '#00ffff'; // Terug naar Cyaan
+                messageElement.style.textShadow = '0 0 5px #00ffff, 0 0 10px #00ffff';
+
+                // Start een nieuwe ronde na een korte vertraging
+                setTimeout(resetGame, 2000);
+                return true;
+            }
+
+            return false;
+        }
+
+        // 5. Visuele markering van de winnende cellen
+        function highlightWinningCells(condition) {
+            condition.forEach(([row, col]) => {
+                // Zoek de DOM-cel op basis van de rij en kolom data
+                const winningCell = document.querySelector(`.cell[data-row="${row}"][data-col="${col}"]`);
+                if (winningCell) {
+                    // Flash-effect door de box-shadow te versterken
+                    const neonColor = currentPlayer === 'X' ? '#ff00ff' : '#00ff00';
+                    winningCell.style.boxShadow = `0 0 15px ${neonColor}, 0 0 25px ${neonColor}`;
+                    winningCell.style.backgroundColor = '#444444'; // Iets donkerder
+                }
+            });
+        }
+
+
+        // 6. Reset het spel voor een nieuwe ronde (de score blijft staan)
+        function resetGame() {
+            board = [
+                ['', '', ''],
+                ['', '', ''],
+                ['', '', '']
+            ];
+            isGameActive = true;
+            
+            // Wis de inhoud en styling van alle cellen
+            cells.forEach(cell => {
+                cell.textContent = '';
+                cell.removeAttribute('data-player');
+                cell.style.boxShadow = 'none'; // Verwijder de winnende markering
+                cell.style.backgroundColor = '#2c2c2c'; // Terug naar normale kleur
+            });
+
+            // Start de volgende ronde met dezelfde speler die won, of X als het gelijkspel was
+            // OF: U kunt er ook voor kiezen om hier altijd met X te beginnen, of om te wisselen.
+            // Voor nu houden we de 'currentPlayer' zoals deze was na checkResult (de winnaar/laatste speler)
+            // en wisselen we daarna direct. Laten we wisselen voor afwisseling:
+            switchPlayer(); // Schakel naar de *andere* speler om te starten
+            // Als u wilt dat de winnaar begint: verwijder de regel 'switchPlayer()' hierboven
+
+            messageElement.textContent = `Speler ${currentPlayer} start de nieuwe ronde!`;
+        }
+
+        // Start het spel wanneer de pagina geladen is
+        createBoard();
+
+    </script>
+</body>
+</html>tictactoe
